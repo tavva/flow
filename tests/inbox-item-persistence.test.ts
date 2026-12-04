@@ -46,6 +46,7 @@ describe("InboxItemPersistenceService", () => {
     addToSomedayFile: jest.Mock;
     addReferenceToProject: jest.Mock;
     addToPersonDiscussNext: jest.Mock;
+    createPerson: jest.Mock;
   };
   let service: InboxItemPersistenceService;
 
@@ -58,6 +59,7 @@ describe("InboxItemPersistenceService", () => {
       addToSomedayFile: jest.fn(),
       addReferenceToProject: jest.fn(),
       addToPersonDiscussNext: jest.fn(),
+      createPerson: jest.fn(),
     };
     service = new InboxItemPersistenceService(writerMocks as unknown as FileWriter);
   });
@@ -300,6 +302,44 @@ describe("InboxItemPersistenceService", () => {
       [false], // markAsDone
       "2026-12-15" // dueDate
     );
+  });
+
+  it("passes due date when adding to a person", async () => {
+    const mockPerson = { file: "People/Alex.md", title: "Alex", tags: ["person"] };
+
+    const item: EditableItem = {
+      original: "Ask about budget",
+      isAIProcessed: false,
+      selectedAction: "person",
+      selectedSpheres: [],
+      selectedPerson: mockPerson,
+      editedName: "Ask about budget",
+      dueDate: "2026-12-15",
+    };
+
+    await service.persist(item);
+
+    expect(writerMocks.addToPersonDiscussNext).toHaveBeenCalledWith(
+      mockPerson,
+      "Ask about budget",
+      "2026-12-15"
+    );
+  });
+
+  it("passes due date when creating a person", async () => {
+    const item: EditableItem = {
+      original: "Ask about budget",
+      isAIProcessed: false,
+      selectedAction: "create-person",
+      selectedSpheres: [],
+      editedPersonName: "Alex",
+      editedName: "Ask about budget",
+      dueDate: "2026-12-15",
+    };
+
+    await service.persist(item);
+
+    expect(writerMocks.createPerson).toHaveBeenCalledWith("Alex", "Ask about budget", "2026-12-15");
   });
 
   it("adds completed items to focus with completedAt timestamp", async () => {
