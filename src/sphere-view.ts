@@ -972,11 +972,7 @@ export class SphereView extends ItemView {
     try {
       await updateFocusItems(
         this.app.vault,
-        (items) =>
-          items.filter(
-            (item) =>
-              !isOpenFocusItemAtLine(item, file, lineNumber)
-          ),
+        (items) => items.filter((item) => !isOpenFocusItemAtLine(item, file, lineNumber)),
         focusFilePath
       );
     } catch (error) {

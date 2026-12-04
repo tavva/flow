@@ -557,18 +557,17 @@ tags:
       const dueDateSuffix = dueDate ? ` 📅 ${dueDate}` : "";
 
       if (result.nextActions && result.nextActions.length > 0) {
-        actionsText =
-          result.nextActions
-            .flatMap((action, i) =>
-              this.formatActionLines(
-                `${action}${dueDateSuffix}`,
-                filePath,
-                waitingFor[i] || false,
-                markAsDone[i] || false
-              )
+        actionsText = result.nextActions
+          .flatMap((action, i) =>
+            this.formatActionLines(
+              `${action}${dueDateSuffix}`,
+              filePath,
+              waitingFor[i] || false,
+              markAsDone[i] || false
             )
-            .map((line) => `${line}\n`)
-            .join("");
+          )
+          .map((line) => `${line}\n`)
+          .join("");
       } else if (result.nextAction) {
         actionsText = this.formatActionLines(
           `${result.nextAction}${dueDateSuffix}`,
@@ -646,18 +645,17 @@ ${description}
     const dueDateSuffix = dueDate ? ` 📅 ${dueDate}` : "";
 
     if (result.nextActions && result.nextActions.length > 0) {
-      content +=
-        result.nextActions
-          .flatMap((action, i) =>
-            this.formatActionLines(
-              `${action}${dueDateSuffix}`,
-              filePath,
-              waitingFor[i] || false,
-              markAsDone[i] || false
-            )
+      content += result.nextActions
+        .flatMap((action, i) =>
+          this.formatActionLines(
+            `${action}${dueDateSuffix}`,
+            filePath,
+            waitingFor[i] || false,
+            markAsDone[i] || false
           )
-          .map((line) => `${line}\n`)
-          .join("");
+        )
+        .map((line) => `${line}\n`)
+        .join("");
     } else if (result.nextAction && result.nextAction.trim()) {
       content += this.formatActionLines(
         `${result.nextAction}${dueDateSuffix}`,
@@ -695,7 +693,11 @@ ${description}
   /**
    * Add formatted action lines to a specific section
    */
-  private addActionToSection(content: string, sectionHeading: string, actionLines: string[]): string {
+  private addActionToSection(
+    content: string,
+    sectionHeading: string,
+    actionLines: string[]
+  ): string {
     if (actionLines.length === 0) {
       return content;
     }
