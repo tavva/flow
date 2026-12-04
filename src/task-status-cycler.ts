@@ -1,7 +1,9 @@
 // ABOUTME: Cycles task checkbox status between [ ], [w], and [x] states.
 // ABOUTME: Supports command to cycle task status on the current line in the editor.
 
+import { App, Editor } from "obsidian";
 import { CheckboxStatus, extractCheckboxStatus } from "./checkbox-utils";
+import { completeActionLine } from "./action-completion";
 
 export type TaskStatus = CheckboxStatus;
 
@@ -11,7 +13,12 @@ export function getTaskStatusAtLine(line: string): TaskStatus | null {
   return extractCheckboxStatus(line);
 }
 
-export function cycleTaskStatus(line: string): string | null {
+/**
+ * Returns the lines that replace a task line moved to its next status, or null if the line
+ * isn't a task. Moving to done completes the action through the shared action completion, so
+ * the Tasks plugin can turn it into no lines (on-completion delete) or several (recurrence).
+ */
+export function cycleTaskStatus(app: App, line: string, path: string): string[] | null {
   const match = line.match(TASK_PATTERN);
   if (!match) {
     return null;
@@ -21,16 +28,38 @@ export function cycleTaskStatus(line: string): string | null {
   const currentStatus = match[2].toLowerCase();
   const text = match[3];
 
-  let newStatus: string;
   if (currentStatus === " ") {
-    newStatus = "w";
+    return [`${prefix}[w] ${text}`];
   } else if (currentStatus === "w") {
-    newStatus = "x";
+    return completeActionLine(app, line, path);
   } else if (currentStatus === "x") {
-    newStatus = " ";
-  } else {
-    return null;
+    return [`${prefix}[ ] ${text}`];
+  }
+  return null;
+}
+
+/** Cycles the status of the task on the editor's cursor line. */
+export function cycleTaskStatusInEditor(app: App, editor: Editor, path: string): void {
+  const lineNumber = editor.getCursor().line;
+  const lines = cycleTaskStatus(app, editor.getLine(lineNumber), path);
+  if (!lines) {
+    return;
   }
 
-  return `${prefix}[${newStatus}] ${text}`;
+  if (lines.length > 0) {
+    editor.setLine(lineNumber, lines.join("\n"));
+  } else if (lineNumber < editor.lastLine()) {
+    // Remove the line along with the line break after it
+    editor.replaceRange("", { line: lineNumber, ch: 0 }, { line: lineNumber + 1, ch: 0 });
+  } else if (lineNumber > 0) {
+    // Last line: remove it along with the line break before it
+    const previousLine = lineNumber - 1;
+    editor.replaceRange(
+      "",
+      { line: previousLine, ch: editor.getLine(previousLine).length },
+      { line: lineNumber, ch: editor.getLine(lineNumber).length }
+    );
+  } else {
+    editor.setLine(lineNumber, "");
+  }
 }
