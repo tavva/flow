@@ -179,29 +179,37 @@ describe("focus-editor-menu", () => {
       },
     ];
 
+    const openLine = "- [ ] First action";
+
     it("should return true when action is on focus", () => {
-      expect(isActionOnFocus("Projects/Project1.md", 5, focus)).toBe(true);
+      expect(isActionOnFocus("Projects/Project1.md", 5, openLine, focus)).toBe(true);
     });
 
     it("should return false when file matches but line number doesn't", () => {
-      expect(isActionOnFocus("Projects/Project1.md", 99, focus)).toBe(false);
+      expect(isActionOnFocus("Projects/Project1.md", 99, openLine, focus)).toBe(false);
     });
 
     it("should return false when line matches but file doesn't", () => {
-      expect(isActionOnFocus("Projects/Different.md", 5, focus)).toBe(false);
+      expect(isActionOnFocus("Projects/Different.md", 5, openLine, focus)).toBe(false);
     });
 
     it("should return false when action not on focus", () => {
-      expect(isActionOnFocus("Projects/Other.md", 20, focus)).toBe(false);
+      expect(isActionOnFocus("Projects/Other.md", 20, openLine, focus)).toBe(false);
     });
 
     it("should return false for empty focus", () => {
-      expect(isActionOnFocus("Projects/Project1.md", 5, [])).toBe(false);
+      expect(isActionOnFocus("Projects/Project1.md", 5, openLine, [])).toBe(false);
     });
 
     it("should ignore a completed item whose old line now holds another action", () => {
       const completed: FocusItem[] = [{ ...focus[0], completedAt: Date.now() }];
-      expect(isActionOnFocus("Projects/Project1.md", 5, completed)).toBe(false);
+      expect(isActionOnFocus("Projects/Project1.md", 5, openLine, completed)).toBe(false);
+    });
+
+    it("should find a completed item on its own done line, so the menu can take it off focus", () => {
+      const completed: FocusItem[] = [{ ...focus[0], completedAt: Date.now() }];
+      const doneLine = "- [x] First action ✅ 2026-12-04";
+      expect(isActionOnFocus("Projects/Project1.md", 5, doneLine, completed)).toBe(true);
     });
   });
 });
