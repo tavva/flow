@@ -1048,6 +1048,17 @@ Some notes here`;
       expect(newContent).toContain("- [ ] Existing item 1");
       expect(newContent).toContain("- [ ] Existing item 2");
     });
+
+    it("should write the due date on the discussion item", async () => {
+      const mockFile = new TFile();
+      (mockVault.getAbstractFileByPath as jest.Mock).mockReturnValue(mockFile);
+      (mockVault.read as jest.Mock).mockResolvedValue("# John Doe\n\n## Discuss next\n");
+
+      await fileWriter.addToPersonDiscussNext(mockPerson, "Agree budget", "2026-12-15");
+
+      const [, newContent] = (mockVault.modify as jest.Mock).mock.calls[0];
+      expect(newContent).toContain("- [ ] Agree budget 📅 2026-12-15");
+    });
   });
 
   describe("addToPersonNote", () => {
@@ -1910,15 +1921,15 @@ tags:
 ## Notes
 `);
 
-      // Create person with a discussion item
-      await fileWriter.createPerson("Jane Smith", "Talk about the project");
+      // Create person with a discussion item and a due date
+      await fileWriter.createPerson("Jane Smith", "Talk about the project", "2026-12-15");
 
       // Should create file then modify to add the discussion item
       expect(mockVault.create).toHaveBeenCalledTimes(1);
       expect(mockVault.modify).toHaveBeenCalledTimes(1);
 
       const [, modifiedContent] = (mockVault.modify as jest.Mock).mock.calls[0];
-      expect(modifiedContent).toContain("- [ ] Talk about the project");
+      expect(modifiedContent).toContain("- [ ] Talk about the project 📅 2026-12-15");
     });
   });
 });

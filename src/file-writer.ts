@@ -288,7 +288,7 @@ export class FileWriter {
   /**
    * Add an item to the "## Discuss next" section of a person note
    */
-  async addToPersonDiscussNext(person: PersonNote, item: string): Promise<void> {
+  async addToPersonDiscussNext(person: PersonNote, item: string, dueDate?: string): Promise<void> {
     const file = this.app.vault.getAbstractFileByPath(person.file);
     if (!(file instanceof TFile)) {
       throw new FileNotFoundError(person.file);
@@ -296,7 +296,7 @@ export class FileWriter {
 
     let content = await this.app.vault.read(file);
     const sectionName = "## Discuss next";
-    content = this.addActionToSection(content, sectionName, item);
+    content = this.addActionToSection(content, sectionName, item, false, false, dueDate);
 
     await this.app.vault.modify(file, content);
   }
@@ -304,7 +304,11 @@ export class FileWriter {
   /**
    * Create a new person note file and add the discussion item
    */
-  async createPerson(personName: string, discussionItem: string): Promise<PersonNote> {
+  async createPerson(
+    personName: string,
+    discussionItem: string,
+    dueDate?: string
+  ): Promise<PersonNote> {
     const fileName = this.generateFileName(personName);
     const folderPath = normalizePath(this.settings.personsFolderPath);
     await this.ensureFolderExists(folderPath);
@@ -329,7 +333,7 @@ export class FileWriter {
 
     // Add discussion item to the new person's "Discuss next" section (if provided)
     if (discussionItem) {
-      await this.addToPersonDiscussNext(newPerson, discussionItem);
+      await this.addToPersonDiscussNext(newPerson, discussionItem, dueDate);
     }
 
     return newPerson;

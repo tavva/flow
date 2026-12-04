@@ -223,7 +223,11 @@ export class InboxItemPersistenceService {
       case "person":
         if (item.selectedPerson) {
           const discussionItem = finalNextActions.length > 0 ? finalNextActions[0] : item.original;
-          await this.writer.addToPersonDiscussNext(item.selectedPerson, discussionItem);
+          await this.writer.addToPersonDiscussNext(
+            item.selectedPerson,
+            discussionItem,
+            item.dueDate
+          );
         } else {
           throw new ValidationError("No person selected for person item");
         }
@@ -232,7 +236,7 @@ export class InboxItemPersistenceService {
       case "create-person":
         if (item.editedPersonName) {
           const discussionItem = finalNextActions.length > 0 ? finalNextActions[0] : item.original;
-          await this.writer.createPerson(item.editedPersonName, discussionItem);
+          await this.writer.createPerson(item.editedPersonName, discussionItem, item.dueDate);
         } else {
           throw new ValidationError("No person name provided for create-person action");
         }
