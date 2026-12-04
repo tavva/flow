@@ -181,7 +181,8 @@ export class InboxItemPersistenceService {
             item.selectedProject,
             finalNextActions,
             finalWaitingFor,
-            finalMarkAsDone
+            finalMarkAsDone,
+            item.dueDate
           );
           return item.selectedProject.file;
         } else {

@@ -268,7 +268,37 @@ describe("InboxItemPersistenceService", () => {
       mockProject,
       ["Review document", "Provide feedback"],
       [false, false], // waitingFor
-      [false, true] // markAsDone
+      [false, true], // markAsDone
+      undefined // dueDate
+    );
+  });
+
+  it("passes due date when adding to project", async () => {
+    const mockProject = {
+      file: "Projects/Test.md",
+      title: "Test Project",
+      tags: ["project/work"],
+      nextActions: [],
+    };
+
+    const item: EditableItem = {
+      original: "Review document",
+      isAIProcessed: false,
+      selectedAction: "add-to-project",
+      selectedSpheres: ["work"],
+      selectedProject: mockProject,
+      editedName: "Review document",
+      dueDate: "2026-12-15",
+    };
+
+    await service.persist(item);
+
+    expect(writerMocks.addNextActionToProject).toHaveBeenCalledWith(
+      mockProject,
+      ["Review document"],
+      [false], // waitingFor
+      [false], // markAsDone
+      "2026-12-15" // dueDate
     );
   });
 
