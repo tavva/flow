@@ -1,3 +1,10 @@
+// ABOUTME: Jest configuration for Flow's test suite.
+// ABOUTME: Runs every test in one fixed time zone so local-date behaviour is the same on any machine.
+
+// Tests that check local dates near midnight need a zone ahead of UTC. Set here, before Jest
+// starts its workers, because Jest ignores changes to process.env.TZ made inside a test.
+process.env.TZ = "Europe/London";
+
 module.exports = {
   preset: "ts-jest",
   testEnvironment: "node",

@@ -7,9 +7,10 @@ import {
   cycleTaskStatusInEditor,
   getTaskStatusAtLine,
 } from "../src/task-status-cycler";
+import { formatLocalDate } from "../src/local-date";
 
 const app = {} as App;
-const today = () => new Date().toISOString().split("T")[0];
+const today = () => formatLocalDate(new Date());
 
 function appWithTasks(result: string): App {
   return {

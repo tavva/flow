@@ -2,6 +2,7 @@
 // ABOUTME: actions when it is enabled, and ticking the line with a completion date otherwise.
 
 import { App } from "obsidian";
+import { formatLocalDate } from "./local-date";
 
 const TASKS_PLUGIN_ID = "obsidian-tasks-plugin";
 const OPEN_OR_WAITING_CHECKBOX = /\[(?: |w)\]/i;
@@ -61,8 +62,7 @@ function checkboxStatus(line: string): string | null {
 }
 
 function completeWithoutTasks(line: string): string {
-  const today = new Date().toISOString().split("T")[0];
-  return line.replace(OPEN_OR_WAITING_CHECKBOX, "[x]") + ` ✅ ${today}`;
+  return line.replace(OPEN_OR_WAITING_CHECKBOX, "[x]") + ` ✅ ${formatLocalDate(new Date())}`;
 }
 
 function onlyChangedCheckbox(openLine: string, result: string): boolean {

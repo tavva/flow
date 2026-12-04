@@ -1,5 +1,6 @@
 // tests/focus-view.test.ts
 import { FocusView, FOCUS_VIEW_TYPE } from "../src/focus-view";
+import { formatLocalDate } from "../src/local-date";
 import { ExternalFocusItem, FocusItem } from "../src/types";
 import { WorkspaceLeaf, MarkdownRenderer, Notice } from "obsidian";
 
@@ -1144,7 +1145,7 @@ describe("FocusView", () => {
       expect(modifiedContent).toMatch(/^- \[x\] Test action ✅ \d{4}-\d{2}-\d{2}$/);
 
       // Verify it's today's date
-      const today = new Date().toISOString().split("T")[0];
+      const today = formatLocalDate(new Date());
       expect(modifiedContent).toContain(`✅ ${today}`);
     });
 
@@ -1183,7 +1184,7 @@ describe("FocusView", () => {
       expect(modifiedContent).toMatch(/^- \[x\] Waiting action ✅ \d{4}-\d{2}-\d{2}$/);
 
       // Verify it's today's date
-      const today = new Date().toISOString().split("T")[0];
+      const today = formatLocalDate(new Date());
       expect(modifiedContent).toContain(`✅ ${today}`);
     });
 
