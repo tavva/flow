@@ -41,13 +41,23 @@ export function completeActionLine(app: App, line: string, path: string): string
     return [];
   }
   const lines = result.split("\n");
-  if (lines.length === 1 && onlyChangedCheckbox(openLine, lines[0])) {
-    // Tasks only changed the checkbox: it ticked a line outside its global filter without adding
-    // a done date, or the user's Tasks statuses moved it to a status that isn't done (e.g. in
-    // progress). Either way, complete it the way Flow does
+  const statuses = lines.map(checkboxStatus);
+  if (!statuses.some((status) => status === "x" || status === " ")) {
+    // Neither done nor a next occurrence: the user's Tasks statuses moved the action to some
+    // other status (e.g. in progress), so complete it the way Flow does
     return [flowCompleted];
   }
+  if (lines.length === 1 && statuses[0] === "x" && onlyChangedCheckbox(openLine, lines[0])) {
+    // Tasks only ticked the box (e.g. the line is outside its global filter), so add Flow's
+    // completion date
+    return [flowCompleted];
+  }
+  // An open line on its own is the next occurrence of a recurring task Tasks deleted on completion
   return lines;
+}
+
+function checkboxStatus(line: string): string | null {
+  return line.match(/^\s*(?:[-*+]|\d+[.)])\s+\[(.)\]/)?.[1].toLowerCase() ?? null;
 }
 
 function completeWithoutTasks(line: string): string {

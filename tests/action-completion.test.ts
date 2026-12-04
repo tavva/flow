@@ -92,6 +92,24 @@ describe("completeActionLine", () => {
       ]);
     });
 
+    it("completes the action itself when Tasks moves it to a status that isn't done and reorders it", () => {
+      // Tasks moves tags that follow its fields to the end of the description
+      const app = appWithTasks(() => "- [/] Draft the report #sphere/work 📅 2026-12-10");
+
+      expect(
+        completeActionLine(app, "- [ ] Draft the report 📅 2026-12-10 #sphere/work", "Next.md")
+      ).toEqual([`- [x] Draft the report 📅 2026-12-10 #sphere/work ✅ ${today()}`]);
+    });
+
+    it("keeps the next occurrence of a dateless recurring task that Tasks deletes on completion", () => {
+      // With no dates, the next occurrence is the same as the open line
+      const app = appWithTasks((line) => line);
+
+      expect(
+        completeActionLine(app, "- [ ] Water plants 🔁 every week 🏁 delete", "Next.md")
+      ).toEqual(["- [ ] Water plants 🔁 every week 🏁 delete"]);
+    });
+
     it("writes the next occurrence alone when Tasks deletes a completed recurring task", () => {
       const app = appWithTasks(() => "- [ ] Pay rent 🔁 every month 📅 2027-01-01");
 

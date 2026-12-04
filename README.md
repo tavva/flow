@@ -205,6 +205,8 @@ When the [Tasks](https://publish.obsidian.md/tasks/) plugin (version 7.2.0 or la
 - `🏁 delete` removes the completed action from the file
 - Tasks adds the done date in the format you've set in Tasks
 
+If Tasks only ticks the box (for example, the action is outside your Tasks global filter, or you've turned off done dates in Tasks), Flow adds `✅ YYYY-MM-DD` as usual. If your Tasks statuses would move the action to something other than done, such as in progress, Flow marks it done itself.
+
 Without Tasks, Flow ticks the checkbox and adds `✅ YYYY-MM-DD` itself. Flow doesn't need Tasks installed.
 
 ## Cover Image Generation
