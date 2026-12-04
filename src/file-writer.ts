@@ -581,7 +581,10 @@ tags:
 
       // Replace "## Next actions\n<any whitespace>" with "## Next actions\n<actions>\n"
       // This ensures proper spacing regardless of template whitespace
-      content = content.replace(nextActionsRegex, `$1${actionsText}\n`);
+      // A replacer function keeps "$" in action text literal
+      content = content.replace(nextActionsRegex, (_match, heading: string) => {
+        return `${heading}${actionsText}\n`;
+      });
     }
 
     return content;

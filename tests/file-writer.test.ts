@@ -212,6 +212,32 @@ status: live
       expect(content).toContain("Original inbox item: Call Bob about the new contract");
     });
 
+    it("writes dollar signs in next actions literally when using the project template", async () => {
+      const result: GTDProcessingResult = {
+        isActionable: true,
+        category: "project",
+        projectOutcome: "Flat rented",
+        nextAction: "Pay $1 deposit and $& fee",
+        reasoning: "Requires planning",
+        suggestedProjects: [],
+        recommendedAction: "create-project",
+        recommendedActionReasoning: "Needs structure",
+      };
+      const templateFile = new TFile("Templates/Project.md", "Project template");
+      (mockVault.getAbstractFileByPath as jest.Mock).mockImplementation((path: string) => {
+        if (path === "Projects") return {};
+        if (path === "Templates/Project.md") return templateFile;
+        return null;
+      });
+      (mockVault.read as jest.Mock).mockResolvedValue("# Description\n\n## Next actions\n");
+      (mockVault.create as jest.Mock).mockResolvedValue(new TFile("Projects/Flat rented.md", "x"));
+
+      await fileWriter.createProject(result, "Rent a flat");
+
+      const [, content] = (mockVault.create as jest.Mock).mock.calls[0];
+      expect(content).toContain("## Next actions\n- [ ] Pay $1 deposit and $& fee\n");
+    });
+
     it("should keep spaces while stripping disallowed filename characters", async () => {
       const result: GTDProcessingResult = {
         isActionable: true,
