@@ -41,9 +41,10 @@ export function completeActionLine(app: App, line: string, path: string): string
     return [];
   }
   const lines = result.split("\n");
-  if (lines.length === 1 && onlyTickedCheckbox(openLine, lines[0])) {
-    // Tasks added nothing of its own (e.g. the line is outside its global filter), so keep
-    // Flow's completion date
+  if (lines.length === 1 && onlyChangedCheckbox(openLine, lines[0])) {
+    // Tasks only changed the checkbox: it ticked a line outside its global filter without adding
+    // a done date, or the user's Tasks statuses moved it to a status that isn't done (e.g. in
+    // progress). Either way, complete it the way Flow does
     return [flowCompleted];
   }
   return lines;
@@ -54,9 +55,9 @@ function completeWithoutTasks(line: string): string {
   return line.replace(OPEN_OR_WAITING_CHECKBOX, "[x]") + ` ✅ ${today}`;
 }
 
-function onlyTickedCheckbox(openLine: string, result: string): boolean {
-  const collapse = (text: string) => text.replace(/\s+/g, " ").trim();
-  return collapse(result) === collapse(openLine.replace("[ ]", "[x]"));
+function onlyChangedCheckbox(openLine: string, result: string): boolean {
+  const withoutCheckbox = (text: string) => text.replace(/\[.\]/, "[]").replace(/\s+/g, " ").trim();
+  return withoutCheckbox(result) === withoutCheckbox(openLine);
 }
 
 function getTasksApi(app: App): TasksApiV1 | null {

@@ -83,6 +83,23 @@ describe("completeActionLine", () => {
       ]);
     });
 
+    it("completes the action itself when Tasks moves it to a status that isn't done", () => {
+      // A user's Tasks statuses can make an open task go to in progress instead of done
+      const app = appWithTasks((line) => line.replace("[ ]", "[/]"));
+
+      expect(completeActionLine(app, "- [ ] Draft the report", "Next.md")).toEqual([
+        `- [x] Draft the report ✅ ${today()}`,
+      ]);
+    });
+
+    it("writes the next occurrence alone when Tasks deletes a completed recurring task", () => {
+      const app = appWithTasks(() => "- [ ] Pay rent 🔁 every month 📅 2027-01-01");
+
+      expect(
+        completeActionLine(app, "- [ ] Pay rent 🔁 every month 📅 2026-12-01 🏁 delete", "N.md")
+      ).toEqual(["- [ ] Pay rent 🔁 every month 📅 2027-01-01"]);
+    });
+
     it("falls back to Flow's own completion when Tasks throws", () => {
       const error = new Error("Tasks failed");
       const app = appWithTasks(() => {
