@@ -198,5 +198,10 @@ describe("focus-editor-menu", () => {
     it("should return false for empty focus", () => {
       expect(isActionOnFocus("Projects/Project1.md", 5, [])).toBe(false);
     });
+
+    it("should ignore a completed item whose old line now holds another action", () => {
+      const completed: FocusItem[] = [{ ...focus[0], completedAt: Date.now() }];
+      expect(isActionOnFocus("Projects/Project1.md", 5, completed)).toBe(false);
+    });
   });
 });

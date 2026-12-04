@@ -909,6 +909,15 @@ describe("SphereView", () => {
       });
       expect(focusedCount).toBe(1);
 
+      // A completed focus item doesn't highlight an open action with the same text
+      mockFocusItems = [{ ...mockFocusItems[0], completedAt: Date.now() }];
+      await (view as any).refreshFocusHighlighting();
+
+      items = container.querySelectorAll("li[data-focus-file]");
+      items.forEach((item) => {
+        expect(item.classList.contains("sphere-action-in-focus")).toBe(false);
+      });
+
       // Remove from focus and run CSS-only update
       mockFocusItems = [];
       await (view as any).refreshFocusHighlighting();
@@ -1290,6 +1299,27 @@ describe("SphereView", () => {
       expect(await (view as any).isOnFocus("Projects/Test.md", 5)).toBe(true);
       expect(await (view as any).isOnFocus("Projects/Test.md", 6)).toBe(false);
       expect(await (view as any).isOnFocus("Projects/Other.md", 5)).toBe(false);
+    });
+
+    it("ignores a completed focus item whose old line now holds another action", async () => {
+      const completed = {
+        file: "Projects/Test.md",
+        lineNumber: 5,
+        lineContent: "- [ ] Water plants 🔁 every week",
+        text: "Water plants",
+        sphere: "work",
+        isGeneral: false,
+        addedAt: Date.now(),
+        completedAt: Date.now(),
+      };
+      mockFocusItems = [completed];
+      const view = new SphereView(leaf, "work", settings, mockSaveSettings);
+      view.app = app;
+
+      expect(await (view as any).isOnFocus("Projects/Test.md", 5)).toBe(false);
+
+      await (view as any).removeFromFocus("Projects/Test.md", 5);
+      expect(mockFocusItems).toEqual([completed]);
     });
 
     it("should toggle focus item off when clicked again (add then remove)", async () => {
