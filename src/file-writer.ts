@@ -9,6 +9,7 @@ import { EditableItem } from "./inbox-types";
 import { sanitizeFileName } from "./validation";
 import { Frontmatter, getFrontmatterTags } from "./frontmatter";
 import { completeActionLine } from "./action-completion";
+import { formatLocalDate } from "./local-date";
 
 interface TemplaterPlugin {
   templater?: {
@@ -351,7 +352,7 @@ export class FileWriter {
     // Replace Templater-style date variables with actual values
     const now = new Date();
     const dateTime = this.formatDateTime(now);
-    const date = this.formatDate(now);
+    const date = formatLocalDate(now);
     const time = this.formatTime(now);
 
     // Replace common Templater date patterns
@@ -504,7 +505,7 @@ tags:
 
     // Parse template variables
     const now = new Date();
-    const date = this.formatDate(now);
+    const date = formatLocalDate(now);
     const time = this.formatTime(now);
     const sphereTagsForTemplate =
       spheres.length > 0 ? spheres.map((s) => `project/${s}`).join("\n  - ") : "project/personal";
@@ -814,24 +815,10 @@ ${description}
    * Format a datetime for Flow frontmatter (YYYY-MM-DDTHH:mm:00)
    */
   private formatDateTime(date: Date): string {
-    const year = date.getFullYear();
-    const month = String(date.getMonth() + 1).padStart(2, "0");
-    const day = String(date.getDate()).padStart(2, "0");
     const hours = String(date.getHours()).padStart(2, "0");
     const minutes = String(date.getMinutes()).padStart(2, "0");
 
-    return `${year}-${month}-${day}T${hours}:${minutes}:00`;
-  }
-
-  /**
-   * Format a date for Flow frontmatter (YYYY-MM-DD)
-   */
-  private formatDate(date: Date): string {
-    const year = date.getFullYear();
-    const month = String(date.getMonth() + 1).padStart(2, "0");
-    const day = String(date.getDate()).padStart(2, "0");
-
-    return `${year}-${month}-${day}`;
+    return `${formatLocalDate(date)}T${hours}:${minutes}:00`;
   }
 
   /**

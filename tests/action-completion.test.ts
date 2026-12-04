@@ -3,8 +3,9 @@
 
 import { App } from "obsidian";
 import { completeActionLine } from "../src/action-completion";
+import { formatLocalDate } from "../src/local-date";
 
-const today = () => new Date().toISOString().split("T")[0];
+const today = () => formatLocalDate(new Date());
 
 function appWithTasks(toggle?: (line: string, path: string) => string): App {
   const apiV1 = toggle ? { executeToggleTaskDoneCommand: jest.fn(toggle) } : {};
@@ -27,6 +28,18 @@ describe("completeActionLine", () => {
       expect(completeActionLine(app, "  - [w] Hear back from the bank", "Next.md")).toEqual([
         `  - [x] Hear back from the bank ✅ ${today()}`,
       ]);
+    });
+
+    it("uses the local date, not the UTC date, just after midnight", () => {
+      // Tests run in Europe/London (jest.config.cjs): 00:30 BST on 2 June is 1 June in UTC
+      jest.useFakeTimers().setSystemTime(new Date("2026-06-01T23:30:00Z"));
+      try {
+        expect(completeActionLine(app, "- [ ] Call the plumber", "Next.md")).toEqual([
+          "- [x] Call the plumber ✅ 2026-06-02",
+        ]);
+      } finally {
+        jest.useRealTimers();
+      }
     });
 
     it("works when the app exposes no plugin registry", () => {

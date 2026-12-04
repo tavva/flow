@@ -1,4 +1,5 @@
 import { WaitingForView, WAITING_FOR_VIEW_TYPE } from "../src/waiting-for-view";
+import { formatLocalDate } from "../src/local-date";
 import { WorkspaceLeaf, TFile } from "obsidian";
 import { WaitingForScanner, WaitingForItem } from "../src/waiting-for-scanner";
 import { WaitingForValidator } from "../src/waiting-for-validator";
@@ -161,7 +162,7 @@ describe("WaitingForView", () => {
     );
 
     // Verify it's today's date
-    const today = new Date().toISOString().split("T")[0];
+    const today = formatLocalDate(new Date());
     expect(modifiedContent).toContain(`✅ ${today}`);
   });
 
