@@ -5,8 +5,8 @@ import { App, Editor, Menu, MarkdownView, TFile } from "obsidian";
 import { FocusItem, PluginSettings } from "./types";
 import { FOCUS_VIEW_TYPE } from "./focus-view";
 import { updateFocusItems } from "./focus-persistence";
-import { isVaultFocusItem } from "./focus-item";
-import { isCheckboxLine, extractActionText } from "./checkbox-utils";
+import { isOpenFocusItemAtLine, isVaultFocusItem } from "./focus-item";
+import { isCheckboxLine, isCompletedCheckbox, extractActionText } from "./checkbox-utils";
 import { runAsync } from "./async-utils";
 import { revealLeaf } from "./obsidian-platform";
 import { getProjectSphere } from "./frontmatter";
@@ -42,12 +42,32 @@ export async function determineActionSphere(
 }
 
 /**
- * Check if an action is already on the focus
+ * Check whether a Focus item belongs to the action on this editor line. On an open line only
+ * open items count, since a completed item's old line may now hold another action; on a done
+ * line its completed item counts too, so the menu can still take it off the focus.
  */
-export function isActionOnFocus(filePath: string, lineNumber: number, focus: FocusItem[]): boolean {
-  return focus.some(
-    (item) => isVaultFocusItem(item) && item.file === filePath && item.lineNumber === lineNumber
-  );
+function isFocusItemAtEditorLine(
+  item: FocusItem,
+  filePath: string,
+  lineNumber: number,
+  line: string
+): boolean {
+  if (isCompletedCheckbox(line)) {
+    return isVaultFocusItem(item) && item.file === filePath && item.lineNumber === lineNumber;
+  }
+  return isOpenFocusItemAtLine(item, filePath, lineNumber);
+}
+
+/**
+ * Check if the action on this editor line is already on the focus
+ */
+export function isActionOnFocus(
+  filePath: string,
+  lineNumber: number,
+  line: string,
+  focus: FocusItem[]
+): boolean {
+  return focus.some((item) => isFocusItemAtEditorLine(item, filePath, lineNumber, line));
 }
 
 /**
@@ -132,11 +152,8 @@ async function toggleFocusFromMenu(
   await updateFocusItems(
     app.vault,
     (items) => {
-      if (isActionOnFocus(filePath, lineNumber, items)) {
-        return items.filter(
-          (item) =>
-            !(isVaultFocusItem(item) && item.file === filePath && item.lineNumber === lineNumber)
-        );
+      if (isActionOnFocus(filePath, lineNumber, line, items)) {
+        return items.filter((item) => !isFocusItemAtEditorLine(item, filePath, lineNumber, line));
       }
       return [
         ...items,

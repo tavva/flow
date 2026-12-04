@@ -154,6 +154,15 @@ Format"); only add fields, never rename or remove them.
 
 Checkbox status cycles: `[ ]` → `[w]` → `[x]` via `task-status-cycler.ts`
 
+### Completing Actions
+
+Every place Flow marks an action done goes through `completeActionLine` in
+`src/action-completion.ts`. When the Tasks plugin is enabled it asks Tasks for the completed
+line(s), so `🔁` recurrence and `🏁 delete` apply; the result can be no lines, one or two.
+Otherwise it ticks the box and adds `✅ YYYY-MM-DD`. Flow must not depend on Tasks. A completed
+Focus item's stored line may since hold another action, so match only open items to vault
+lines (`isOpenFocusItemAtLine` / `isOpenVaultFocusItem` in `src/focus-item.ts`).
+
 ## Testing
 
 - Jest with ts-jest preset, 80% coverage threshold

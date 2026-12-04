@@ -9,6 +9,7 @@ import { RefreshingView } from "./refreshing-view";
 import { getDataviewApi } from "./dataview-api";
 import { setActiveTimeout } from "./obsidian-platform";
 import { runAsync, wrapAsyncEvent } from "./async-utils";
+import { completeActionLine } from "./action-completion";
 
 export const WAITING_FOR_VIEW_TYPE = "flow-gtd-waiting-for-view";
 
@@ -448,12 +449,7 @@ export class WaitingForView extends RefreshingView {
     const lineIndex = (validation.updatedLineNumber || item.lineNumber) - 1;
 
     if (lineIndex >= 0 && lineIndex < lines.length) {
-      // Get today's date in YYYY-MM-DD format
-      const today = new Date();
-      const dateStr = today.toISOString().split("T")[0];
-
-      // Replace [w] with [x] and add completion date
-      lines[lineIndex] = lines[lineIndex].replace(/\[w\]/i, `[x]`) + ` ✅ ${dateStr}`;
+      lines.splice(lineIndex, 1, ...completeActionLine(this.app, lines[lineIndex], file.path));
 
       await this.app.vault.modify(file, lines.join("\n"));
     }

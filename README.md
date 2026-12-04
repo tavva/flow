@@ -197,6 +197,18 @@ Add GTD context tags to your actions to filter by where or how you can do them:
 
 Context tags appear as filters in sphere and waiting-for views. The prefix is configurable in settings — change `context` to `at`, `ctx`, or whatever suits your workflow.
 
+## Completing Actions With the Tasks Plugin
+
+When the [Tasks](https://publish.obsidian.md/tasks/) plugin (version 7.2.0 or later) is enabled, Flow asks Tasks to complete an action whenever you mark one done in Flow, so Tasks features still work:
+
+- `🔁 every week` adds the action's next occurrence
+- `🏁 delete` removes the completed action from the file (Tasks 7.8.0 or later). It's set on each action, not as a Tasks setting: add `🏁 delete` to the action's line (Tasks' auto-suggest offers `🏁` as you type)
+- Tasks adds the done date in the format you've set in Tasks
+
+If Tasks only ticks the box (for example, the action is outside your Tasks global filter, or you've turned off done dates in Tasks), Flow adds `✅ YYYY-MM-DD` as usual. If your Tasks statuses would move the action to something other than done, such as in progress, Flow marks it done itself.
+
+Without Tasks, Flow ticks the checkbox and adds `✅ YYYY-MM-DD` itself. Flow doesn't need Tasks installed.
+
 ## Cover Image Generation
 
 Flow can generate cover images for projects using AI. Configure an image-capable model via [OpenRouter](https://openrouter.ai) in Settings → Flow (`openai/gpt-5-image` creates great cover images in our experience).

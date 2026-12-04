@@ -2,7 +2,12 @@
 // ABOUTME: External items match by id, vault items by file, line and time added.
 
 import { ExternalFocusItem, VaultFocusItem } from "../src/types";
-import { isExternalFocusItem, isSameFocusItem, isVaultFocusItem } from "../src/focus-item";
+import {
+  isExternalFocusItem,
+  isOpenFocusItemAtLine,
+  isSameFocusItem,
+  isVaultFocusItem,
+} from "../src/focus-item";
 
 const vaultItem: VaultFocusItem = {
   file: "Projects/Plan.md",
@@ -54,5 +59,22 @@ describe("isSameFocusItem", () => {
   it("never matches an external item with a vault item", () => {
     expect(isSameFocusItem(vaultItem, externalItem)).toBe(false);
     expect(isSameFocusItem(externalItem, vaultItem)).toBe(false);
+  });
+});
+
+describe("isOpenFocusItemAtLine", () => {
+  it("matches an open vault item at its file and line", () => {
+    expect(isOpenFocusItemAtLine(vaultItem, "Projects/Plan.md", 5)).toBe(true);
+    expect(isOpenFocusItemAtLine(vaultItem, "Projects/Plan.md", 6)).toBe(false);
+    expect(isOpenFocusItemAtLine(vaultItem, "Projects/Other.md", 5)).toBe(false);
+  });
+
+  it("never matches a completed item, whose line may now hold another action", () => {
+    const completed = { ...vaultItem, completedAt: 2 };
+    expect(isOpenFocusItemAtLine(completed, "Projects/Plan.md", 5)).toBe(false);
+  });
+
+  it("never matches an external item", () => {
+    expect(isOpenFocusItemAtLine(externalItem, "Projects/Plan.md", 5)).toBe(false);
   });
 });

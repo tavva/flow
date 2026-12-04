@@ -16,7 +16,7 @@ import { ActionLineFinder } from "./action-line-finder";
 import { FOCUS_VIEW_TYPE } from "./focus-view";
 import { FileWriter } from "./file-writer";
 import { loadFocusItems, updateFocusItems } from "./focus-persistence";
-import { isVaultFocusItem } from "./focus-item";
+import { isOpenFocusItemAtLine, isOpenVaultFocusItem } from "./focus-item";
 import { resolveFocusFilePath } from "./focus-file-path";
 import { SphereDataLoader, SphereViewData, SphereProjectSummary } from "./sphere-data-loader";
 import { extractContexts } from "./context-tags";
@@ -276,7 +276,7 @@ export class SphereView extends ItemView {
       const action = item.getAttribute("data-focus-action");
       const inFocus = focusItems.some(
         (focusItem) =>
-          isVaultFocusItem(focusItem) && focusItem.file === file && focusItem.text === action
+          isOpenVaultFocusItem(focusItem) && focusItem.file === file && focusItem.text === action
       );
       if (inFocus) {
         item.classList.add("sphere-action-in-focus");
@@ -787,7 +787,7 @@ export class SphereView extends ItemView {
     const focusItems = await loadFocusItems(this.app.vault, focusFilePath);
     const inFocus = focusItems.some(
       (focusItem) =>
-        isVaultFocusItem(focusItem) && focusItem.file === file && focusItem.text === action
+        isOpenVaultFocusItem(focusItem) && focusItem.file === file && focusItem.text === action
     );
     if (inFocus) {
       item.addClass("sphere-action-in-focus");
@@ -972,11 +972,7 @@ export class SphereView extends ItemView {
     try {
       await updateFocusItems(
         this.app.vault,
-        (items) =>
-          items.filter(
-            (item) =>
-              !(isVaultFocusItem(item) && item.file === file && item.lineNumber === lineNumber)
-          ),
+        (items) => items.filter((item) => !isOpenFocusItemAtLine(item, file, lineNumber)),
         focusFilePath
       );
     } catch (error) {
@@ -995,9 +991,7 @@ export class SphereView extends ItemView {
   private async isOnFocus(file: string, lineNumber: number): Promise<boolean> {
     const focusFilePath = this.settings.focusFilePath;
     const focusItems = await loadFocusItems(this.app.vault, focusFilePath);
-    return focusItems.some(
-      (item) => isVaultFocusItem(item) && item.file === file && item.lineNumber === lineNumber
-    );
+    return focusItems.some((item) => isOpenFocusItemAtLine(item, file, lineNumber));
   }
 
   private async activateFocusView(): Promise<void> {

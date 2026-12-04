@@ -18,6 +18,19 @@ export function isSameFocusItem(a: FocusItem, b: FocusItem): boolean {
   return a.file === b.file && a.lineNumber === b.lineNumber && a.addedAt === b.addedAt;
 }
 
+/**
+ * True for an open vault item. A completed item's stored line may since have been deleted or
+ * taken by another action (e.g. the next occurrence of a recurring task), so it matches no line.
+ */
+export function isOpenVaultFocusItem(item: FocusItem): item is VaultFocusItem {
+  return isVaultFocusItem(item) && !item.completedAt;
+}
+
+/** True when an open vault item points at this line. */
+export function isOpenFocusItemAtLine(item: FocusItem, file: string, lineNumber: number): boolean {
+  return isOpenVaultFocusItem(item) && item.file === file && item.lineNumber === lineNumber;
+}
+
 /** True for http and https links, the only kinds an external item may open. */
 export function isWebUrl(url: unknown): boolean {
   if (typeof url !== "string") return false;

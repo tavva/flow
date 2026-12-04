@@ -9,7 +9,7 @@ import { InboxProcessingView, INBOX_PROCESSING_VIEW_TYPE } from "./src/inbox-pro
 import { NewProjectModal } from "./src/new-project-modal";
 import { NewPersonModal } from "./src/new-person-modal";
 import { AddToInboxModal } from "./src/add-to-inbox-modal";
-import { cycleTaskStatus } from "./src/task-status-cycler";
+import { cycleTaskStatusInEditor } from "./src/task-status-cycler";
 import { WaitingForView, WAITING_FOR_VIEW_TYPE } from "./src/waiting-for-view";
 import { SomedayView, SOMEDAY_VIEW_TYPE } from "./src/someday-view";
 import { FocusView, FOCUS_VIEW_TYPE } from "./src/focus-view";
@@ -173,14 +173,8 @@ export default class FlowGTDCoachPlugin extends Plugin {
     this.addCommand({
       id: "cycle-task-status",
       name: "Cycle task status",
-      editorCallback: (editor) => {
-        const cursor = editor.getCursor();
-        const line = editor.getLine(cursor.line);
-        const cycled = cycleTaskStatus(line);
-
-        if (cycled) {
-          editor.setLine(cursor.line, cycled);
-        }
+      editorCallback: (editor, ctx) => {
+        cycleTaskStatusInEditor(this.app, editor, ctx.file?.path ?? "");
       },
     });
 

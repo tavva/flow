@@ -212,6 +212,32 @@ status: live
       expect(content).toContain("Original inbox item: Call Bob about the new contract");
     });
 
+    it("writes dollar signs in next actions literally when using the project template", async () => {
+      const result: GTDProcessingResult = {
+        isActionable: true,
+        category: "project",
+        projectOutcome: "Flat rented",
+        nextAction: "Pay $1 deposit and $& fee",
+        reasoning: "Requires planning",
+        suggestedProjects: [],
+        recommendedAction: "create-project",
+        recommendedActionReasoning: "Needs structure",
+      };
+      const templateFile = new TFile("Templates/Project.md", "Project template");
+      (mockVault.getAbstractFileByPath as jest.Mock).mockImplementation((path: string) => {
+        if (path === "Projects") return {};
+        if (path === "Templates/Project.md") return templateFile;
+        return null;
+      });
+      (mockVault.read as jest.Mock).mockResolvedValue("# Description\n\n## Next actions\n");
+      (mockVault.create as jest.Mock).mockResolvedValue(new TFile("Projects/Flat rented.md", "x"));
+
+      await fileWriter.createProject(result, "Rent a flat");
+
+      const [, content] = (mockVault.create as jest.Mock).mock.calls[0];
+      expect(content).toContain("## Next actions\n- [ ] Pay $1 deposit and $& fee\n");
+    });
+
     it("should keep spaces while stripping disallowed filename characters", async () => {
       const result: GTDProcessingResult = {
         isActionable: true,
@@ -1117,7 +1143,7 @@ Some notes here`;
 
       expect(mockVault.create).toHaveBeenCalled();
       const [, content] = (mockVault.create as jest.Mock).mock.calls[0];
-      expect(content).toMatch(/- \[x\] Call dentist ✅ \d{4}-\d{2}-\d{2}/);
+      expect(content).toMatch(/- \[x\] Call dentist #sphere\/personal ✅ \d{4}-\d{2}-\d{2}/);
     });
 
     it("creates completed actions with completion date in new projects", async () => {
@@ -1190,7 +1216,7 @@ tags:
 
       expect(mockVault.create).toHaveBeenCalled();
       const [, content] = (mockVault.create as jest.Mock).mock.calls[0];
-      expect(content).toMatch(/- \[x\] Important task ✅ \d{4}-\d{2}-\d{2}/);
+      expect(content).toMatch(/- \[x\] Important task #sphere\/work ✅ \d{4}-\d{2}-\d{2}/);
       expect(content).not.toContain("- [w]");
     });
 
@@ -1207,16 +1233,109 @@ tags:
 
       // Check first call - done task
       const [, content1] = (mockVault.create as jest.Mock).mock.calls[0];
-      expect(content1).toMatch(/- \[x\] Done task ✅ \d{4}-\d{2}-\d{2}/);
+      expect(content1).toMatch(/- \[x\] Done task #sphere\/work ✅ \d{4}-\d{2}-\d{2}/);
 
       // Check second call (actually calls modify since file now exists after first create)
       // But in the mock, we're always creating, so check the pattern
       const allCalls = (mockVault.create as jest.Mock).mock.calls;
       const allContent = allCalls.map((call: any[]) => call[1]).join("\n");
 
-      expect(allContent).toMatch(/- \[x\] Done task ✅ \d{4}-\d{2}-\d{2}/);
+      expect(allContent).toMatch(/- \[x\] Done task #sphere\/work ✅ \d{4}-\d{2}-\d{2}/);
       expect(allContent).toContain("- [w] Waiting task");
       expect(allContent).toContain("- [ ] Regular task");
+    });
+  });
+
+  describe("mark as done with the Tasks plugin enabled", () => {
+    let toggle: jest.Mock;
+
+    beforeEach(() => {
+      toggle = jest.fn();
+      (mockApp as any).plugins = {
+        plugins: { "obsidian-tasks-plugin": { apiV1: { executeToggleTaskDoneCommand: toggle } } },
+      };
+    });
+
+    it("writes the lines Tasks returns for a completed action in the next actions file", async () => {
+      toggle.mockReturnValue(
+        "- [ ] Pay rent 📅 2027-01-01 🔁 every month #sphere/personal\n" +
+          "- [x] Pay rent 📅 2026-12-01 🔁 every month #sphere/personal ✅ 2026-12-04"
+      );
+
+      await fileWriter.addToNextActionsFile(
+        ["Pay rent 📅 2026-12-01 🔁 every month"],
+        ["personal"],
+        [false],
+        [true]
+      );
+
+      expect(toggle).toHaveBeenCalledWith(
+        "- [ ] Pay rent 📅 2026-12-01 🔁 every month #sphere/personal",
+        "Next actions.md"
+      );
+      const [, content] = (mockVault.create as jest.Mock).mock.calls[0];
+      expect(content).toBe(
+        "- [ ] Pay rent 📅 2027-01-01 🔁 every month #sphere/personal\n" +
+          "- [x] Pay rent 📅 2026-12-01 🔁 every month #sphere/personal ✅ 2026-12-04\n"
+      );
+    });
+
+    it("writes nothing to the next actions file when Tasks deletes the completed action", async () => {
+      toggle.mockReturnValue("");
+
+      await fileWriter.addToNextActionsFile(["Take out the bins 🏁 delete"], [], [false], [true]);
+
+      expect(mockVault.create).not.toHaveBeenCalled();
+      expect(mockVault.modify).not.toHaveBeenCalled();
+    });
+
+    it("completes actions in a new project through Tasks with the project's path", async () => {
+      toggle.mockImplementation(
+        (line: string) => line.replace("[ ]", "[x]") + " 🏁 keep ✅ 2026-12-04"
+      );
+      const result: GTDProcessingResult = {
+        isActionable: true,
+        category: "project",
+        projectOutcome: "Garden tidied",
+        nextActions: ["Buy compost", "Plan beds"],
+        nextAction: "Buy compost",
+        reasoning: "Multi-step project",
+        recommendedAction: "create-project",
+        recommendedActionReasoning: "Multiple steps needed",
+      };
+
+      await fileWriter.createProject(result, "Tidy garden", ["personal"], [], undefined, [
+        true,
+        false,
+      ]);
+
+      expect(toggle).toHaveBeenCalledTimes(1);
+      expect(toggle).toHaveBeenCalledWith("- [ ] Buy compost", "Projects/Garden tidied.md");
+      const [, content] = (mockVault.create as jest.Mock).mock.calls[0];
+      expect(content).toContain("- [x] Buy compost 🏁 keep ✅ 2026-12-04\n- [ ] Plan beds\n");
+    });
+
+    it("completes an action added to an existing project through Tasks with the project's path", async () => {
+      toggle.mockReturnValue("");
+      const project: FlowProject = {
+        file: "Projects/Test.md",
+        title: "Test Project",
+        tags: ["project/work"],
+        nextActions: [],
+      };
+      class MockTFile extends TFile {}
+      const mockFile = new MockTFile();
+      mockFile.path = "Projects/Test.md";
+      (mockVault.getAbstractFileByPath as jest.Mock).mockReturnValue(mockFile);
+      (mockVault.read as jest.Mock).mockResolvedValue(
+        "# Test Project\n\n## Next actions\n\n- [ ] Existing action\n"
+      );
+
+      await fileWriter.addNextActionToProject(project, ["Send invoice 🏁 delete"], [false], [true]);
+
+      expect(toggle).toHaveBeenCalledWith("- [ ] Send invoice 🏁 delete", "Projects/Test.md");
+      const [, newContent] = (mockVault.modify as jest.Mock).mock.calls[0];
+      expect(newContent).toBe("# Test Project\n\n## Next actions\n\n- [ ] Existing action\n");
     });
   });
 
@@ -1275,7 +1394,7 @@ tags:
       expect(mockVault.create).toHaveBeenCalled();
       const [, content] = (mockVault.create as jest.Mock).mock.calls[0];
       expect(content).toMatch(
-        /- \[x\] Call dentist for appointment ✅ \d{4}-\d{2}-\d{2} 📅 2025-11-15 #sphere\/personal\n/
+        /- \[x\] Call dentist for appointment 📅 2025-11-15 #sphere\/personal ✅ \d{4}-\d{2}-\d{2}\n/
       );
     });
   });

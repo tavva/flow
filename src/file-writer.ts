@@ -1,3 +1,6 @@
+// ABOUTME: Writes Flow projects, actions, someday items and person notes to the vault.
+// ABOUTME: Formats new action lines, completing done ones through the shared action completion.
+
 import type { App } from "obsidian";
 import { TFile, normalizePath } from "obsidian";
 import { FlowProject, GTDProcessingResult, PluginSettings, PersonNote } from "./types";
@@ -5,6 +8,7 @@ import { GTDResponseValidationError, FileNotFoundError, ValidationError } from "
 import { EditableItem } from "./inbox-types";
 import { sanitizeFileName } from "./validation";
 import { Frontmatter, getFrontmatterTags } from "./frontmatter";
+import { completeActionLine } from "./action-completion";
 
 interface TemplaterPlugin {
   templater?: {
@@ -59,6 +63,7 @@ export class FileWriter {
     }
 
     const content = await this.buildProjectContent(
+      filePath,
       result,
       originalItem,
       spheres,
@@ -129,23 +134,18 @@ export class FileWriter {
       const isDone = markAsDone[i] || false;
       const isWaiting = waitingFor[i] || false;
 
-      let checkbox: string;
-      let actionText = action;
-
-      if (isDone) {
-        checkbox = "- [x]";
-        const completionDate = new Date().toISOString().split("T")[0]; // YYYY-MM-DD
-        actionText = `${action} ✅ ${completionDate}`;
-      } else if (isWaiting) {
-        checkbox = "- [w]";
-      } else {
-        checkbox = "- [ ]";
+      const text = sphereTags
+        ? `${action}${dateSuffix}${sourceSuffix} ${sphereTags}`
+        : `${action}${dateSuffix}${sourceSuffix}`;
+      const lines = this.formatActionLines(
+        text,
+        this.settings.nextActionsFilePath,
+        isWaiting,
+        isDone
+      );
+      if (lines.length > 0) {
+        await this.appendToFile(this.settings.nextActionsFilePath, lines.join("\n"));
       }
-
-      const content = sphereTags
-        ? `${checkbox} ${actionText}${dateSuffix}${sourceSuffix} ${sphereTags}`
-        : `${checkbox} ${actionText}${dateSuffix}${sourceSuffix}`;
-      await this.appendToFile(this.settings.nextActionsFilePath, content);
     }
   }
 
@@ -256,13 +256,11 @@ export class FileWriter {
       const action = actionsArray[i];
       const isWaiting = waitingFor[i] || false;
       const isDone = markAsDone[i] || false;
+      const dueDateSuffix = dueDate ? ` 📅 ${dueDate}` : "";
       content = this.addActionToSection(
         content,
         "## Next actions",
-        action,
-        isWaiting,
-        isDone,
-        dueDate
+        this.formatActionLines(`${action}${dueDateSuffix}`, project.file, isWaiting, isDone)
       );
     }
 
@@ -296,7 +294,8 @@ export class FileWriter {
 
     let content = await this.app.vault.read(file);
     const sectionName = "## Discuss next";
-    content = this.addActionToSection(content, sectionName, item, false, false, dueDate);
+    const dueDateSuffix = dueDate ? ` 📅 ${dueDate}` : "";
+    content = this.addActionToSection(content, sectionName, [`- [ ] ${item}${dueDateSuffix}`]);
 
     await this.app.vault.modify(file, content);
   }
@@ -413,14 +412,10 @@ tags:
 
     let content = await this.app.vault.read(file);
     const sectionName = "## Actions";
-    content = this.addActionToSection(
-      content,
-      sectionName,
-      item.editedName,
-      false,
-      false,
-      item.dueDate
-    );
+    const dueDateSuffix = item.dueDate ? ` 📅 ${item.dueDate}` : "";
+    content = this.addActionToSection(content, sectionName, [
+      `- [ ] ${item.editedName}${dueDateSuffix}`,
+    ]);
 
     await this.app.vault.modify(file, content);
   }
@@ -476,6 +471,7 @@ tags:
    * Build the content for a new project file using template
    */
   private async buildProjectContent(
+    filePath: string,
     result: GTDProcessingResult,
     originalItem: string,
     spheres: string[] = [],
@@ -492,6 +488,7 @@ tags:
     if (!templateFile || !(templateFile instanceof TFile)) {
       // Fallback to hardcoded template if template file doesn't exist
       return this.buildProjectContentFallback(
+        filePath,
         result,
         originalItem,
         spheres,
@@ -560,51 +557,34 @@ tags:
       const dueDateSuffix = dueDate ? ` 📅 ${dueDate}` : "";
 
       if (result.nextActions && result.nextActions.length > 0) {
-        actionsText =
-          result.nextActions
-            .map((action, i) => {
-              const isDone = markAsDone[i] || false;
-              const isWaiting = waitingFor[i] || false;
-
-              let checkbox: string;
-              let actionText = action;
-
-              if (isDone) {
-                checkbox = "- [x]";
-                const completionDate = new Date().toISOString().split("T")[0];
-                actionText = `${action} ✅ ${completionDate}`;
-              } else if (isWaiting) {
-                checkbox = "- [w]";
-              } else {
-                checkbox = "- [ ]";
-              }
-
-              return `${checkbox} ${actionText}${dueDateSuffix}`;
-            })
-            .join("\n") + "\n";
+        actionsText = result.nextActions
+          .flatMap((action, i) =>
+            this.formatActionLines(
+              `${action}${dueDateSuffix}`,
+              filePath,
+              waitingFor[i] || false,
+              markAsDone[i] || false
+            )
+          )
+          .map((line) => `${line}\n`)
+          .join("");
       } else if (result.nextAction) {
-        const isDone = markAsDone[0] || false;
-        const isWaiting = waitingFor[0] || false;
-
-        let checkbox: string;
-        let actionText = result.nextAction;
-
-        if (isDone) {
-          checkbox = "- [x]";
-          const completionDate = new Date().toISOString().split("T")[0];
-          actionText = `${result.nextAction} ✅ ${completionDate}`;
-        } else if (isWaiting) {
-          checkbox = "- [w]";
-        } else {
-          checkbox = "- [ ]";
-        }
-
-        actionsText = `${checkbox} ${actionText}${dueDateSuffix}\n`;
+        actionsText = this.formatActionLines(
+          `${result.nextAction}${dueDateSuffix}`,
+          filePath,
+          waitingFor[0] || false,
+          markAsDone[0] || false
+        )
+          .map((line) => `${line}\n`)
+          .join("");
       }
 
       // Replace "## Next actions\n<any whitespace>" with "## Next actions\n<actions>\n"
       // This ensures proper spacing regardless of template whitespace
-      content = content.replace(nextActionsRegex, `$1${actionsText}\n`);
+      // A replacer function keeps "$" in action text literal
+      content = content.replace(nextActionsRegex, (_match, heading: string) => {
+        return `${heading}${actionsText}\n`;
+      });
     }
 
     return content;
@@ -614,6 +594,7 @@ tags:
    * Fallback method for building project content when template file is not available
    */
   private buildProjectContentFallback(
+    filePath: string,
     result: GTDProcessingResult,
     originalItem: string,
     spheres: string[] = [],
@@ -667,46 +648,26 @@ ${description}
     const dueDateSuffix = dueDate ? ` 📅 ${dueDate}` : "";
 
     if (result.nextActions && result.nextActions.length > 0) {
-      content +=
-        result.nextActions
-          .map((action, i) => {
-            const isDone = markAsDone[i] || false;
-            const isWaiting = waitingFor[i] || false;
-
-            let checkbox: string;
-            let actionText = action;
-
-            if (isDone) {
-              checkbox = "- [x]";
-              const completionDate = new Date().toISOString().split("T")[0];
-              actionText = `${action} ✅ ${completionDate}`;
-            } else if (isWaiting) {
-              checkbox = "- [w]";
-            } else {
-              checkbox = "- [ ]";
-            }
-
-            return `${checkbox} ${actionText}${dueDateSuffix}`;
-          })
-          .join("\n") + "\n";
+      content += result.nextActions
+        .flatMap((action, i) =>
+          this.formatActionLines(
+            `${action}${dueDateSuffix}`,
+            filePath,
+            waitingFor[i] || false,
+            markAsDone[i] || false
+          )
+        )
+        .map((line) => `${line}\n`)
+        .join("");
     } else if (result.nextAction && result.nextAction.trim()) {
-      const isDone = markAsDone[0] || false;
-      const isWaiting = waitingFor[0] || false;
-
-      let checkbox: string;
-      let actionText = result.nextAction;
-
-      if (isDone) {
-        checkbox = "- [x]";
-        const completionDate = new Date().toISOString().split("T")[0];
-        actionText = `${result.nextAction} ✅ ${completionDate}`;
-      } else if (isWaiting) {
-        checkbox = "- [w]";
-      } else {
-        checkbox = "- [ ]";
-      }
-
-      content += `${checkbox} ${actionText}${dueDateSuffix}\n`;
+      content += this.formatActionLines(
+        `${result.nextAction}${dueDateSuffix}`,
+        filePath,
+        waitingFor[0] || false,
+        markAsDone[0] || false
+      )
+        .map((line) => `${line}\n`)
+        .join("");
     }
 
     content += `
@@ -717,29 +678,39 @@ ${description}
   }
 
   /**
-   * Add an action item to a specific section
+   * Format a new action as the lines to write: open, waiting-for or completed. A completed
+   * action goes through the Tasks plugin when it is enabled, so it can become no lines or several.
+   */
+  private formatActionLines(
+    text: string,
+    filePath: string,
+    isWaiting: boolean,
+    isDone: boolean
+  ): string[] {
+    if (isDone) {
+      return completeActionLine(this.app, `- [ ] ${text}`, filePath);
+    }
+    return [`${isWaiting ? "- [w]" : "- [ ]"} ${text}`];
+  }
+
+  /**
+   * Add formatted action lines to a specific section
    */
   private addActionToSection(
     content: string,
     sectionHeading: string,
-    action: string,
-    isWaiting: boolean = false,
-    isDone: boolean = false,
-    dueDate?: string
+    actionLines: string[]
   ): string {
+    if (actionLines.length === 0) {
+      return content;
+    }
+
     const lines = content.split("\n");
     const sectionIndex = this.findSectionIndex(lines, sectionHeading);
 
     if (sectionIndex === -1) {
       // Section doesn't exist, create it at the end
-      return this.createSectionWithAction(
-        content,
-        sectionHeading,
-        action,
-        isWaiting,
-        isDone,
-        dueDate
-      );
+      return this.createSectionWithAction(content, sectionHeading, actionLines);
     }
 
     // Find where to insert the action (after the heading, before next section)
@@ -751,21 +722,7 @@ ${description}
     }
 
     // Insert the action
-    let checkbox: string;
-    let actionText = action;
-
-    if (isDone) {
-      checkbox = "- [x]";
-      const completionDate = new Date().toISOString().split("T")[0]; // YYYY-MM-DD
-      actionText = `${action} ✅ ${completionDate}`;
-    } else if (isWaiting) {
-      checkbox = "- [w]";
-    } else {
-      checkbox = "- [ ]";
-    }
-
-    const dueDateSuffix = dueDate ? ` 📅 ${dueDate}` : "";
-    lines.splice(insertIndex, 0, `${checkbox} ${actionText}${dueDateSuffix}`);
+    lines.splice(insertIndex, 0, ...actionLines);
 
     return lines.join("\n");
   }
@@ -819,10 +776,7 @@ ${description}
   private createSectionWithAction(
     content: string,
     sectionHeading: string,
-    action: string,
-    isWaiting: boolean = false,
-    isDone: boolean = false,
-    dueDate?: string
+    actionLines: string[]
   ): string {
     // Add section at the end of the file
     let newContent = content.trim();
@@ -831,21 +785,7 @@ ${description}
       newContent += "\n";
     }
 
-    let checkbox: string;
-    let actionText = action;
-
-    if (isDone) {
-      checkbox = "- [x]";
-      const completionDate = new Date().toISOString().split("T")[0]; // YYYY-MM-DD
-      actionText = `${action} ✅ ${completionDate}`;
-    } else if (isWaiting) {
-      checkbox = "- [w]";
-    } else {
-      checkbox = "- [ ]";
-    }
-
-    const dueDateSuffix = dueDate ? ` 📅 ${dueDate}` : "";
-    newContent += `\n${sectionHeading}\n${checkbox} ${actionText}${dueDateSuffix}\n`;
+    newContent += `\n${sectionHeading}\n${actionLines.join("\n")}\n`;
 
     return newContent;
   }

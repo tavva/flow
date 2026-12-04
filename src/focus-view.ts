@@ -21,6 +21,7 @@ import { extractCheckboxStatus, isCompletedCheckbox } from "./checkbox-utils";
 import { getDataviewApi } from "./dataview-api";
 import { runAsync, wrapAsyncEvent } from "./async-utils";
 import { resolveFocusFilePath } from "./focus-file-path";
+import { completeActionLine } from "./action-completion";
 
 export const FOCUS_VIEW_TYPE = "flow-gtd-focus-view";
 
@@ -1300,12 +1301,7 @@ export class FocusView extends RefreshingView {
     const lineIndex = (validation.updatedLineNumber || item.lineNumber) - 1;
 
     if (lineIndex >= 0 && lineIndex < lines.length) {
-      // Get today's date in YYYY-MM-DD format
-      const today = new Date();
-      const dateStr = today.toISOString().split("T")[0];
-
-      // Replace checkbox with [x] and add completion date
-      lines[lineIndex] = lines[lineIndex].replace(/\[(?: |w)\]/i, "[x]") + ` ✅ ${dateStr}`;
+      lines.splice(lineIndex, 1, ...completeActionLine(this.app, lines[lineIndex], file.path));
 
       await this.app.vault.modify(file, lines.join("\n"));
 
