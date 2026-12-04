@@ -94,6 +94,18 @@ describe("Task Status Cycler", () => {
       expect(cycled).toEqual(["- [ ] Done task"]);
     });
 
+    test("should remove the completion date when cycling done -> todo", () => {
+      const line = "- [x] Done task 📅 2026-12-01 #sphere/work ✅ 2026-12-04";
+      const cycled = cycleTaskStatus(app, line, "Next.md");
+      expect(cycled).toEqual(["- [ ] Done task 📅 2026-12-01 #sphere/work"]);
+    });
+
+    test("should leave no completion date when a task is completed and then reopened by cycling", () => {
+      const done = cycleTaskStatus(app, "- [w] Hear back from the bank", "Next.md")!;
+      const reopened = cycleTaskStatus(app, done[0], "Next.md");
+      expect(reopened).toEqual(["- [ ] Hear back from the bank"]);
+    });
+
     test("should handle capital X in done tasks", () => {
       const line = "- [X] Done task";
       const cycled = cycleTaskStatus(app, line, "Next.md");

@@ -8,6 +8,7 @@ import { completeActionLine } from "./action-completion";
 export type TaskStatus = CheckboxStatus;
 
 const TASK_PATTERN = /^(\s*[-*]\s*)\[([ wWxX])\]\s*(.*)$/;
+const COMPLETION_DATE = /\s*✅ \d{4}-\d{2}-\d{2}/;
 
 export function getTaskStatusAtLine(line: string): TaskStatus | null {
   return extractCheckboxStatus(line);
@@ -33,7 +34,8 @@ export function cycleTaskStatus(app: App, line: string, path: string): string[] 
   } else if (currentStatus === "w") {
     return completeActionLine(app, line, path);
   } else if (currentStatus === "x") {
-    return [`${prefix}[ ] ${text}`];
+    // Reopening drops the completion date that completing added
+    return [`${prefix}[ ] ${text.replace(COMPLETION_DATE, "")}`];
   }
   return null;
 }
