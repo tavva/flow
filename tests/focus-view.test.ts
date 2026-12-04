@@ -1187,6 +1187,66 @@ describe("FocusView", () => {
       expect(modifiedContent).toContain(`✅ ${today}`);
     });
 
+    describe("with the Tasks plugin enabled", () => {
+      const completeWithTasks = async (fileContent: string, tasksResult: string) => {
+        const toggle = jest.fn().mockReturnValue(tasksResult);
+        mockApp.plugins = {
+          plugins: { "obsidian-tasks-plugin": { apiV1: { executeToggleTaskDoneCommand: toggle } } },
+        };
+        const TFile = require("obsidian").TFile;
+        const mockTFile = Object.create(TFile.prototype);
+        mockTFile.path = "Projects/Test.md";
+        mockApp.vault.getAbstractFileByPath.mockReturnValue(mockTFile);
+        mockApp.vault.read.mockResolvedValue(fileContent);
+
+        const item: FocusItem = {
+          file: "Projects/Test.md",
+          lineNumber: 2,
+          lineContent: "- [ ] Water plants 🔁 every week",
+          text: "Water plants",
+          sphere: "personal",
+          isGeneral: false,
+          addedAt: Date.now(),
+        };
+        mockFocusItems = [item];
+        await (view as any).loadFocus();
+        (view as any).validator = {
+          validateItem: jest.fn().mockResolvedValue({ found: true }),
+        };
+
+        await (view as any).markItemComplete(item);
+
+        expect(toggle).toHaveBeenCalledWith("- [ ] Water plants 🔁 every week", "Projects/Test.md");
+        return mockApp.vault.modify.mock.calls[0][1] as string;
+      };
+
+      it("removes the line when Tasks deletes the completed task and keeps it in focus as completed", async () => {
+        const content = await completeWithTasks(
+          "- [ ] Before\n- [ ] Water plants 🔁 every week\n- [ ] After",
+          ""
+        );
+
+        expect(content).toBe("- [ ] Before\n- [ ] After");
+        expect((view as any).focusItems[0].completedAt).toBeDefined();
+      });
+
+      it("writes the next occurrence Tasks adds for a recurring task", async () => {
+        const content = await completeWithTasks(
+          "- [ ] Before\n- [ ] Water plants 🔁 every week\n- [ ] After",
+          "- [ ] Water plants 🔁 every week 📅 2026-12-11\n" +
+            "- [x] Water plants 🔁 every week ✅ 2026-12-04"
+        );
+
+        expect(content).toBe(
+          "- [ ] Before\n" +
+            "- [ ] Water plants 🔁 every week 📅 2026-12-11\n" +
+            "- [x] Water plants 🔁 every week ✅ 2026-12-04\n" +
+            "- [ ] After"
+        );
+        expect((view as any).focusItems[0].completedAt).toBeDefined();
+      });
+    });
+
     it("should set completedAt timestamp instead of removing from focus", async () => {
       const mockItem: FocusItem = {
         file: "test.md",

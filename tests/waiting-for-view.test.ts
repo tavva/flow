@@ -165,6 +165,52 @@ describe("WaitingForView", () => {
     expect(modifiedContent).toContain(`✅ ${today}`);
   });
 
+  describe("with the Tasks plugin enabled", () => {
+    const completeWithTasks = async (tasksResult: string) => {
+      const toggle = jest.fn().mockReturnValue(tasksResult);
+      mockApp.plugins = {
+        plugins: { "obsidian-tasks-plugin": { apiV1: { executeToggleTaskDoneCommand: toggle } } },
+      };
+      const mockFile = Object.create(TFile.prototype);
+      mockFile.path = "Test.md";
+      mockApp.vault.getAbstractFileByPath.mockReturnValue(mockFile);
+      mockApp.vault.read.mockResolvedValue(
+        "- [ ] Before\n- [w] Hear back from the bank 🔁 every week\n- [ ] After"
+      );
+
+      const item: WaitingForItem = {
+        file: "Test.md",
+        fileName: "Test",
+        lineNumber: 2,
+        lineContent: "- [w] Hear back from the bank 🔁 every week",
+        text: "Hear back from the bank",
+      };
+
+      await (view as any).toggleItemComplete(item);
+
+      expect(toggle).toHaveBeenCalledWith("- [ ] Hear back from the bank 🔁 every week", "Test.md");
+      return mockApp.vault.modify.mock.calls[0][1] as string;
+    };
+
+    test("removes the line when Tasks deletes the completed task", async () => {
+      expect(await completeWithTasks("")).toBe("- [ ] Before\n- [ ] After");
+    });
+
+    test("writes the next occurrence Tasks adds for a recurring task", async () => {
+      const content = await completeWithTasks(
+        "- [x] Hear back from the bank 🔁 every week ✅ 2026-12-04\n" +
+          "- [ ] Hear back from the bank 🔁 every week 📅 2026-12-11"
+      );
+
+      expect(content).toBe(
+        "- [ ] Before\n" +
+          "- [x] Hear back from the bank 🔁 every week ✅ 2026-12-04\n" +
+          "- [ ] Hear back from the bank 🔁 every week 📅 2026-12-11\n" +
+          "- [ ] After"
+      );
+    });
+  });
+
   describe("sphere filtering", () => {
     test("should show all items when all spheres are selected", () => {
       const items: WaitingForItem[] = [
