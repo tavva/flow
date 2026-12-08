@@ -126,4 +126,21 @@ describe("FlowGTDSettingTab", () => {
     expect(refreshDomState).toHaveBeenCalled();
     expect(aiRows.every((row) => row.visible!() === true)).toBe(true);
   });
+
+  it("turns on created dates for new actions from the Inbox Settings group", () => {
+    const inboxGroup = tab
+      .buildSettingGroups()
+      .find((group) => group.heading === "Inbox Settings")!;
+    const row = inboxGroup.items.find((item) => item.name === "Add created date to new actions")!;
+    const setting = new Setting(document.createElement("div")) as any;
+
+    row.render(setting);
+    const toggle = setting.components[0];
+    expect(toggle.setValue).toHaveBeenCalledWith(false);
+
+    toggle.onChange.mock.calls[0][0](true);
+
+    expect(settings.addCreatedDate).toBe(true);
+    expect(plugin.saveSettings).toHaveBeenCalled();
+  });
 });

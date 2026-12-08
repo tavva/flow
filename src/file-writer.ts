@@ -127,7 +127,6 @@ export class FileWriter {
   ): Promise<void> {
     const actionsArray = Array.isArray(actions) ? actions : [actions];
     const sphereTags = spheres.map((s) => `#sphere/${s}`).join(" ");
-    const dateSuffix = dueDate ? ` 📅 ${dueDate}` : "";
     const sourceSuffix = sourceNoteLink ? ` (${sourceNoteLink})` : "";
 
     for (let i = 0; i < actionsArray.length; i++) {
@@ -135,6 +134,7 @@ export class FileWriter {
       const isDone = markAsDone[i] || false;
       const isWaiting = waitingFor[i] || false;
 
+      const dateSuffix = this.formatDateFields(dueDate, isDone);
       const text = sphereTags
         ? `${action}${dateSuffix}${sourceSuffix} ${sphereTags}`
         : `${action}${dateSuffix}${sourceSuffix}`;
@@ -164,7 +164,7 @@ export class FileWriter {
     const sourceSuffix = sourceNoteLink ? ` (${sourceNoteLink})` : "";
 
     for (const item of itemsArray) {
-      const dateSuffix = dueDate ? ` 📅 ${dueDate}` : "";
+      const dateSuffix = this.formatDateFields(dueDate);
       const content = sphereTags
         ? `- [ ] ${item}${dateSuffix}${sourceSuffix} ${sphereTags}`
         : `- [ ] ${item}${dateSuffix}${sourceSuffix}`;
@@ -257,11 +257,15 @@ export class FileWriter {
       const action = actionsArray[i];
       const isWaiting = waitingFor[i] || false;
       const isDone = markAsDone[i] || false;
-      const dueDateSuffix = dueDate ? ` 📅 ${dueDate}` : "";
       content = this.addActionToSection(
         content,
         "## Next actions",
-        this.formatActionLines(`${action}${dueDateSuffix}`, project.file, isWaiting, isDone)
+        this.formatActionLines(
+          `${action}${this.formatDateFields(dueDate, isDone)}`,
+          project.file,
+          isWaiting,
+          isDone
+        )
       );
     }
 
@@ -295,8 +299,9 @@ export class FileWriter {
 
     let content = await this.app.vault.read(file);
     const sectionName = "## Discuss next";
-    const dueDateSuffix = dueDate ? ` 📅 ${dueDate}` : "";
-    content = this.addActionToSection(content, sectionName, [`- [ ] ${item}${dueDateSuffix}`]);
+    content = this.addActionToSection(content, sectionName, [
+      `- [ ] ${item}${this.formatDateFields(dueDate)}`,
+    ]);
 
     await this.app.vault.modify(file, content);
   }
@@ -413,9 +418,8 @@ tags:
 
     let content = await this.app.vault.read(file);
     const sectionName = "## Actions";
-    const dueDateSuffix = item.dueDate ? ` 📅 ${item.dueDate}` : "";
     content = this.addActionToSection(content, sectionName, [
-      `- [ ] ${item.editedName}${dueDateSuffix}`,
+      `- [ ] ${item.editedName}${this.formatDateFields(item.dueDate)}`,
     ]);
 
     await this.app.vault.modify(file, content);
@@ -555,13 +559,12 @@ tags:
 
     if (match) {
       let actionsText = "";
-      const dueDateSuffix = dueDate ? ` 📅 ${dueDate}` : "";
 
       if (result.nextActions && result.nextActions.length > 0) {
         actionsText = result.nextActions
           .flatMap((action, i) =>
             this.formatActionLines(
-              `${action}${dueDateSuffix}`,
+              `${action}${this.formatDateFields(dueDate, markAsDone[i] || false)}`,
               filePath,
               waitingFor[i] || false,
               markAsDone[i] || false
@@ -571,7 +574,7 @@ tags:
           .join("");
       } else if (result.nextAction) {
         actionsText = this.formatActionLines(
-          `${result.nextAction}${dueDateSuffix}`,
+          `${result.nextAction}${this.formatDateFields(dueDate, markAsDone[0] || false)}`,
           filePath,
           waitingFor[0] || false,
           markAsDone[0] || false
@@ -646,13 +649,11 @@ ${description}
 `;
 
     // Handle multiple next actions or single next action
-    const dueDateSuffix = dueDate ? ` 📅 ${dueDate}` : "";
-
     if (result.nextActions && result.nextActions.length > 0) {
       content += result.nextActions
         .flatMap((action, i) =>
           this.formatActionLines(
-            `${action}${dueDateSuffix}`,
+            `${action}${this.formatDateFields(dueDate, markAsDone[i] || false)}`,
             filePath,
             waitingFor[i] || false,
             markAsDone[i] || false
@@ -662,7 +663,7 @@ ${description}
         .join("");
     } else if (result.nextAction && result.nextAction.trim()) {
       content += this.formatActionLines(
-        `${result.nextAction}${dueDateSuffix}`,
+        `${result.nextAction}${this.formatDateFields(dueDate, markAsDone[0] || false)}`,
         filePath,
         waitingFor[0] || false,
         markAsDone[0] || false
@@ -676,6 +677,17 @@ ${description}
 ## Notes + resources
 `;
     return content;
+  }
+
+  /**
+   * Format the Tasks date fields for a new action: today's created date when the user has turned
+   * that on (not for actions written already done), then the due date, in the order Tasks writes them.
+   */
+  private formatDateFields(dueDate?: string, isDone: boolean = false): string {
+    const created =
+      this.settings.addCreatedDate && !isDone ? ` ➕ ${formatLocalDate(new Date())}` : "";
+    const due = dueDate ? ` 📅 ${dueDate}` : "";
+    return `${created}${due}`;
   }
 
   /**

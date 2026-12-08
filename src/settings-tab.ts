@@ -213,6 +213,20 @@ export class FlowGTDSettingTab extends PluginSettingTab {
               });
             },
           },
+
+          // Created date on new actions
+          {
+            name: "Add created date to new actions",
+            desc: "Adds today's date (➕ YYYY-MM-DD, the Tasks plugin's format) to each action Flow writes when processing the inbox or creating a project.",
+            render: (setting) => {
+              setting.addToggle((toggle) =>
+                toggle.setValue(this.plugin.settings.addCreatedDate).onChange((value) => {
+                  this.plugin.settings.addCreatedDate = value;
+                  this.saveSettingsAfterChange();
+                })
+              );
+            },
+          },
         ],
       },
 

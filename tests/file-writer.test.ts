@@ -2051,4 +2051,149 @@ tags:
       expect(modifiedContent).toContain("- [ ] Talk about the project 📅 2026-12-15");
     });
   });
+
+  describe("created date on new actions", () => {
+    const project: FlowProject = {
+      file: "Projects/Test.md",
+      title: "Test",
+      tags: ["project/work"],
+    };
+    const person: PersonNote = {
+      file: "People/Sam.md",
+      title: "Sam",
+      tags: ["person"],
+    };
+    const projectResult: GTDProcessingResult = {
+      isActionable: true,
+      category: "project",
+      projectOutcome: "Garden replanted",
+      nextAction: "Buy compost",
+      reasoning: "Multi-step project",
+      nextActions: ["Buy compost", "Ask Sam about seeds"],
+      suggestedProjects: [],
+      recommendedAction: "create-project",
+      recommendedActionReasoning: "Multi-step project",
+    };
+
+    let writer: FileWriter;
+
+    beforeEach(() => {
+      // 23:30 local time, so a UTC date would be wrong in any time zone ahead of UTC
+      jest.useFakeTimers().setSystemTime(new Date(2026, 11, 8, 23, 30));
+      writer = new FileWriter(mockApp as App, { ...mockSettings, addCreatedDate: true });
+    });
+
+    afterEach(() => {
+      jest.useRealTimers();
+    });
+
+    it("adds today's local date before the due date in the next actions file", async () => {
+      await writer.addToNextActionsFile(
+        ["Call dentist", "Wait for quote"],
+        ["personal"],
+        [false, true],
+        [false, false],
+        "2026-12-20",
+        "[[note|source]]"
+      );
+
+      const calls = (mockVault.create as jest.Mock).mock.calls;
+      expect(calls[0][1]).toBe(
+        "- [ ] Call dentist ➕ 2026-12-08 📅 2026-12-20 ([[note|source]]) #sphere/personal\n"
+      );
+      expect(calls[1][1]).toBe(
+        "- [w] Wait for quote ➕ 2026-12-08 📅 2026-12-20 ([[note|source]]) #sphere/personal\n"
+      );
+    });
+
+    it("leaves the created date off actions written already done", async () => {
+      await writer.addToNextActionsFile(["Call dentist"], [], [false], [true]);
+
+      const [, content] = (mockVault.create as jest.Mock).mock.calls[0];
+      expect(content).toBe("- [x] Call dentist ✅ 2026-12-08\n");
+    });
+
+    it("adds no created date when the setting is off", async () => {
+      await fileWriter.addToNextActionsFile(["Call dentist"], [], [false], [false]);
+
+      const [, content] = (mockVault.create as jest.Mock).mock.calls[0];
+      expect(content).toBe("- [ ] Call dentist\n");
+    });
+
+    it("adds the created date to actions added to an existing project", async () => {
+      (mockVault.getAbstractFileByPath as jest.Mock).mockReturnValue(new TFile());
+      (mockVault.read as jest.Mock).mockResolvedValue("# Test\n\n## Next actions\n");
+
+      await writer.addNextActionToProject(project, ["Buy compost", "Book skip"], [], [false, true]);
+
+      const [, content] = (mockVault.modify as jest.Mock).mock.calls[0];
+      expect(content).toMatch(/^- \[ \] Buy compost ➕ 2026-12-08$/m);
+      expect(content).toContain("- [x] Book skip ✅ 2026-12-08");
+      expect(content).not.toContain("Book skip ➕");
+    });
+
+    it("adds the created date to a new project's actions without a template", async () => {
+      (mockVault.getAbstractFileByPath as jest.Mock).mockImplementation((path: string) =>
+        path === "Projects" ? {} : null
+      );
+      (mockVault.create as jest.Mock).mockResolvedValue(new TFile());
+
+      await writer.createProject(projectResult, "garden", ["personal"], [false, true]);
+
+      const [, content] = (mockVault.create as jest.Mock).mock.calls[0];
+      expect(content).toContain("- [ ] Buy compost ➕ 2026-12-08\n");
+      expect(content).toContain("- [w] Ask Sam about seeds ➕ 2026-12-08\n");
+    });
+
+    it("adds the created date to a new project's actions from a template", async () => {
+      const template = new TFile("Templates/Project.md", "Project");
+      (mockVault.getAbstractFileByPath as jest.Mock).mockImplementation((path: string) => {
+        if (path === "Projects") return {};
+        if (path === "Templates/Project.md") return template;
+        return null;
+      });
+      (mockVault.read as jest.Mock).mockResolvedValue("# {{ description }}\n\n## Next actions\n");
+      (mockVault.create as jest.Mock).mockResolvedValue(new TFile());
+
+      await writer.createProject(
+        projectResult,
+        "garden",
+        ["personal"],
+        [],
+        undefined,
+        [],
+        "2027-03-01"
+      );
+
+      const [, content] = (mockVault.create as jest.Mock).mock.calls[0];
+      expect(content).toContain("- [ ] Buy compost ➕ 2026-12-08 📅 2027-03-01\n");
+      expect(content).toContain("- [ ] Ask Sam about seeds ➕ 2026-12-08 📅 2027-03-01\n");
+    });
+
+    it("adds the created date to someday items", async () => {
+      await writer.addToSomedayFile(["Learn Welsh"], ["personal"], "2027-01-01");
+
+      const [, content] = (mockVault.create as jest.Mock).mock.calls[0];
+      expect(content).toBe("- [ ] Learn Welsh ➕ 2026-12-08 📅 2027-01-01 #sphere/personal\n");
+    });
+
+    it("adds the created date to items for a person", async () => {
+      (mockVault.getAbstractFileByPath as jest.Mock).mockReturnValue(new TFile());
+      (mockVault.read as jest.Mock).mockResolvedValue("# Sam\n\n## Discuss next\n\n## Actions\n");
+
+      await writer.addToPersonDiscussNext(person, "Agree budget", "2026-12-15");
+      await writer.addToPersonNote({
+        original: "Chase Sam",
+        isAIProcessed: false,
+        selectedAction: "person",
+        selectedPerson: person,
+        selectedSpheres: [],
+        editedName: "Chase Sam about the invoice",
+      });
+
+      const calls = (mockVault.modify as jest.Mock).mock.calls;
+      expect(calls[0][1]).toMatch(/^- \[ \] Agree budget ➕ 2026-12-08 📅 2026-12-15$/m);
+      expect(calls[1][1]).toMatch(/^- \[ \] Chase Sam about the invoice ➕ 2026-12-08$/m);
+    });
+  });
 });
