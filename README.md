@@ -209,6 +209,10 @@ If Tasks only ticks the box (for example, the action is outside your Tasks globa
 
 Without Tasks, Flow ticks the checkbox and adds `✅ YYYY-MM-DD` itself. Flow doesn't need Tasks installed.
 
+### Created dates
+
+Tasks' "Set created date on every added task" setting only applies to tasks made through Tasks' own modal, so it doesn't reach actions Flow writes. To date those, turn on **Settings → Flow → Inbox Settings → Add created date to new actions**. Flow then adds `➕ YYYY-MM-DD` (today's date) to each new action it writes when processing the inbox or creating a project, ahead of any `📅` due date as Tasks expects. Actions you mark done as you process them get `✅` instead.
+
 ## Cover Image Generation
 
 Flow can generate cover images for projects using AI. Configure an image-capable model via [OpenRouter](https://openrouter.ai) in Settings → Flow (`openai/gpt-5-image` creates great cover images in our experience).

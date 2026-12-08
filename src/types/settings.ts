@@ -21,6 +21,7 @@ export interface PluginSettings {
   defaultInboxFile: string; // Filename for built-in Flow quick capture (will be created in Flow Inbox Files folder)
   coverImagesFolderPath: string; // Folder path for generated project cover images
   autoCreateCoverImage: boolean; // Automatically create cover images for new projects
+  addCreatedDate: boolean; // Add a Tasks created date (➕ YYYY-MM-DD) to new actions
   displayCoverImages: boolean; // Display cover images on project notes
   contextTagPrefix: string; // Prefix for GTD context tags (e.g. #context/home)
   spheres: string[];
@@ -54,6 +55,7 @@ export const DEFAULT_SETTINGS: PluginSettings = {
   defaultInboxFile: "Inbox.md",
   coverImagesFolderPath: "Assets/flow-project-cover-images",
   autoCreateCoverImage: false,
+  addCreatedDate: false,
   displayCoverImages: true,
   contextTagPrefix: "context",
   spheres: ["personal", "work"],
